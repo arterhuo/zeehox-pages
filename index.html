@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ZeehoX 码表主题预览 · HUD theme preview</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #141821;
+    --panel2: #1b2130;
+    --line: #262d3b;
+    --text: #e8edf6;
+    --muted: #8a93a6;
+    --accent: #2b74ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #16233f 0%, var(--bg) 60%) fixed;
+    color: var(--text);
+    font: 15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", Segoe UI, Roboto, sans-serif;
+    padding: 28px 16px 72px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  header h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .3px; }
+  header .sub { color: var(--muted); margin: 0 0 4px; }
+  header .en { color: var(--muted); font-size: 13px; }
+  .note {
+    margin: 18px 0 8px; padding: 12px 14px; font-size: 13px; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 18px 26px; align-items: center;
+    margin: 18px 0 8px; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  }
+  .controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .controls .val { color: var(--text); font-variant-numeric: tabular-nums; }
+  .controls input[type=range] { width: 160px; accent-color: var(--accent); }
+  .controls .chk { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+  .controls input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-top: 18px;
+  }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .card .screen { width: 100%; aspect-ratio: 1024 / 480; display: block; background: #000; }
+  .card canvas { width: 100%; height: 100%; display: block; }
+  .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+  .meta .names { display: flex; flex-direction: column; }
+  .meta .zh { font-size: 15px; font-weight: 600; }
+  .meta .en { font-size: 12px; color: var(--muted); }
+  .swatches { display: flex; gap: 6px; }
+  .swatches i { width: 16px; height: 16px; border-radius: 5px; border: 1px solid rgba(255,255,255,.15); display: block; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ZeehoX 码表主题预览</h1>
+    <p class="sub">投屏「虚拟码表」的 6 套自绘样式，与仪表自带的官方主题无关。</p>
+    <p class="en">HUD theme preview · self-drawn virtual-meter styles cast to the dashboard</p>
+  </header>
+
+  <div class="note" id="note">
+    这些码表由 App 本机绘制（参考 ZEEWHO 主题），画面上的速度 / 电量 / 续航 / 时间为<strong>示例值</strong>；
+    App 没有的数据（功率、胎压等）不显示，无数据时显示 <code>--</code>。本页与 ArkTS 版 <code>HudRenderer</code> 使用同一套绘制逻辑。
+  </div>
+
+  <div class="controls">
+    <label>速度 Speed <span class="val" id="speedVal">60</span> km/h
+      <input type="range" id="speed" min="0" max="120" value="60" />
+    </label>
+    <label>电量 SOC <span class="val" id="socVal">76</span>%
+      <input type="range" id="soc" min="0" max="100" value="76" />
+    </label>
+    <label>续航 Range <span class="val" id="rangeVal">86</span> km
+      <input type="range" id="range" min="0" max="200" value="86" />
+    </label>
+    <label class="chk"><input type="checkbox" id="animate" checked /> 速度动画 Animate</label>
+    <label class="chk"><input type="checkbox" id="unknown" /> 无车速（显示 --）</label>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    <span>ZeehoX · 几何面板 HarmonyOS · 开发者 arter</span><br />
+    <span>样式参考 <a href="https://github.com/zeewho-labs/themes" rel="noopener">zeewho-labs/themes</a></span>
+  </footer>
+</div>
+
+<script type="module">
+import { HUD_STYLES, HUD_NAMES, palette, render, REF_W, REF_H } from './hud.js';
+
+const grid = document.getElementById('grid');
+const cards = [];
+
+for (const style of HUD_STYLES) {
+  const names = HUD_NAMES[style];
+  const p = palette(style);
+  const card = document.createElement('div');
+  card.className = 'card';
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+  const canvas = document.createElement('canvas');
+  canvas.width = REF_W;
+  canvas.height = REF_H;
+  screen.appendChild(canvas);
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.innerHTML =
+    `<div class="names"><span class="zh">${names.zh}</span><span class="en">${names.en}</span></div>` +
+    `<div class="swatches"><i style="background:${p.background}"></i>` +
+    `<i style="background:${p.accent}"></i><i style="background:${p.accent2}"></i></div>`;
+  card.appendChild(screen);
+  card.appendChild(meta);
+  grid.appendChild(card);
+  cards.push({ style, ctx: canvas.getContext('2d') });
+}
+
+const speedEl = document.getElementById('speed');
+const socEl = document.getElementById('soc');
+const rangeEl = document.getElementById('range');
+const animateEl = document.getElementById('animate');
+const unknownEl = document.getElementById('unknown');
+const speedVal = document.getElementById('speedVal');
+const socVal = document.getElementById('socVal');
+const rangeVal = document.getElementById('rangeVal');
+
+function syncLabels() {
+  speedVal.textContent = speedEl.value;
+  socVal.textContent = socEl.value;
+  rangeVal.textContent = rangeEl.value;
+}
+[speedEl, socEl, rangeEl].forEach((el) => el.addEventListener('input', () => {
+  if (el === speedEl) animateEl.checked = false;
+  syncLabels();
+}));
+syncLabels();
+
+let anim = 0;
+function frame(ts) {
+  if (animateEl.checked && !unknownEl.checked) {
+    // Smooth 0..120 sweep, ~7s period, mirrored so it eases at both ends.
+    const phase = (ts / 7000) % 1;
+    const tri = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+    const eased = tri * tri * (3 - 2 * tri);
+    const s = Math.round(eased * 120);
+    speedEl.value = String(s);
+    speedVal.textContent = String(s);
+  }
+  const data = {
+    speedKmh: unknownEl.checked ? null : Number(speedEl.value),
+    speedSource: '',
+    soc: Number(socEl.value),
+    rangeKm: Number(rangeEl.value),
+    vehicleName: 'ZEEHO',
+  };
+  const now = new Date();
+  for (const c of cards) render(c.style, c.ctx, REF_W, REF_H, data, now);
+  anim = requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
